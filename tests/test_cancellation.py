@@ -115,3 +115,29 @@ def test_payment_does_not_change_cancellation_eligibility(order, policy):
     for method in ("CARD", "TRANSFER", "CASH_ON_DELIVERY"):
         order["payment_method"] = method
         assert evaluate_cancellation([order], order["id"], policy, now=start + timedelta(minutes=29)).allowed
+
+def test_aware_created_at_with_explicit_aware_now(order, policy):
+    """Daty z różnymi offsetami muszą reprezentować tę samą chwilę."""
+    from datetime import timezone
+    order["status"] = "PAID"
+    order["created_at"] = "2026-11-17T14:00:00+01:00"
+    now = datetime(2026, 11, 17, 13, 30, tzinfo=timezone.utc)
+    assert evaluate_cancellation([order], order["id"], policy, now=now).allowed
+
+
+def test_aware_created_at_with_naive_now(order, policy):
+    """Gdy created_at ma offset, a zegar systemowy nie, porównanie nie może kończyć się TypeError."""
+    order["status"] = "PAID"
+    order["created_at"] = "2026-11-17T14:00:00+01:00"
+    result = evaluate_cancellation([order], order["id"], policy, now=datetime(2026, 11, 17, 14, 10))
+    assert result.code in ("ALLOWED", "TIME_LIMIT", "FUTURE_DATE")
+    assert result.code != "INVALID_DATE"
+
+
+def test_naive_created_at_with_aware_now(order, policy):
+    """Niezależnie od typu znacznika 'now' walidacja nie powinna zgłaszać błędu typu."""
+    from datetime import timezone
+    order["status"] = "PROCESSING"
+    result = evaluate_cancellation([order], order["id"], policy, now=datetime(2026, 11, 17, 13, 5, tzinfo=timezone.utc))
+    assert result.code in ("ALLOWED", "TIME_LIMIT", "FUTURE_DATE")
+    assert result.code != "INVALID_DATE"

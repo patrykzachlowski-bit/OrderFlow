@@ -89,3 +89,17 @@ def test_status_changed_between_checks(monkeypatch):
     monkeypatch.setattr(main, "save_orders", lambda data: saved.append(data))
     main.handle_order_cancellation()
     assert saved == []
+
+def test_failed_save_reports_error_without_success_message(monkeypatch, capsys):
+    """Brak zapisu nie może zostać przedstawiony jako skuteczne anulowanie."""
+    orders = [_order()]
+    _set_up(monkeypatch, orders, ["ORD-0050", "tak"])
+
+    def fail_save(data):
+        raise RuntimeError("Symulowany błąd zapisu JSON")
+
+    monkeypatch.setattr(main, "save_orders", fail_save)
+    main.handle_order_cancellation()
+    output = capsys.readouterr().out
+    assert "Nie udało się zapisać anulowania" in output
+    assert "Anulowano zamówienie" not in output

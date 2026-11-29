@@ -57,6 +57,13 @@ def evaluate_cancellation(orders, order_id, policy, now=None):
         try:
             created_at = datetime.fromisoformat(order["created_at"])
             current = now if now is not None else datetime.now()
+            # Dane źródłowe mogą zawierać datę lokalną lub datę z offsetem.
+            # Normalizuj oba argumenty do zgodnych typów przed odejmowaniem.
+            if created_at.tzinfo is None or created_at.utcoffset() is None:
+                if current.tzinfo is not None and current.utcoffset() is not None:
+                    current = current.astimezone().replace(tzinfo=None)
+            elif current.tzinfo is None or current.utcoffset() is None:
+                current = current.astimezone()
             elapsed = (current - created_at).total_seconds()
         except (KeyError, TypeError, ValueError, OverflowError):
             return CancellationDecision(False, "INVALID_DATE", "Nieprawidłowa data utworzenia zamówienia.")
